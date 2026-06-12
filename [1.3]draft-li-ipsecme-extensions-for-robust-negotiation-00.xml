@@ -157,23 +157,36 @@
       <t>Consideration 2 (Implicit NONE Selection): The responder can be permitted to select the "NONE" algorithm (Transform ID 0, i.e., Null algorithm) for a specific key exchange field, even if the "NONE" algorithm 
       was not explicitly included in that transform type by the initiator. Consideration 2 effectively treats a specific ADDKE transform type as optional rather than mandatory when no mutually 
       supported algorithm is available in that specific field. </t>
-      <t>NOTE: Consideration 2 may have security impacts. It is recommended that Consideration 2 be enabled only when Consideration 1 fails to be negotiated. 
-      More security analysis is proposed in Section 8.</t>
+      <t>NOTE: Consideration 2 may have security impacts. It is recommended that Consideration 2 be enabled only after Consideration 1 fails to produce an acceptable result and only when the responder's
+      local security policy explicitly permits the resulting number and class of key exchange contributions. More security analysis is proposed in Section 8.</t>
       <t>Above considerations may be implemented, for example, when the responder checks one by one whether ADDKE meets the conditions from ADDKE 1 to 7. When a certain ADDKE (e.g., 2) cannot be met, 
       compatibility policies can be activated. Consideration 1 can be applicable, when the initial algorithm selection for a first key exchange field yields no result; Consideration 2 can be applicable, for example, when the initial algorithm selection for a second key exchange field yields 
       no result, and no mutually supported algorithm is available in that specific field.</t>
     </section> 
     
+    <section anchor="selection_path" title="Selection Path and Policy Gate">
+      <t>The extended procedures are intended to be deterministic. For the same initiator proposal, responder capabilities, and configured policy, a responder applying this document should reach the same selected path and the same accept-or-reject decision.</t>
+      <t>A responder should distinguish at least the following processing paths for implementation, diagnostics, and interoperability testing:</t>
+      <ul>
+        <li><t>strict RFC 9370 selection, where a valid non-duplicated result is available and no extended policy is used;</t></li>
+        <li><t>extended duplicate selection, where strict selection fails and Consideration 1 is enabled and produces a result;</t></li>
+        <li><t>extended implicit NONE selection, where strict selection and duplicate selection fail, and Consideration 2 is enabled and produces a result;</t></li>
+        <li><t>rejection, where no permitted path satisfies the responder's local minimum-security policy.</t></li>
+      </ul>
+      <t>The local minimum-security policy is evaluated before the responder sends an accepting response. This prevents an implementation from treating compatibility as an invisible downgrade path when the selected algorithms no longer satisfy the responder's configured security floor.</t>
+    </section>
+
     <section anchor="processing_workflow" title="Responder Processing Workflow">
       <t>Upon receiving an initial algorithm negotiation message (IKE_SA_INIT) comprising ADDKE fields with algorithms, the responder and initiator execute the following procedure:</t>
       <ol>
-        <li><t>Initial Evaluation: The responder evaluates the algorithms carried in each proposed key exchange field and attempts to select exactly one algorithm per field without 
-        duplicates, in strict compliance with RFC 9370.</t></li>     
-        <li><t>Compatibility Strategy Execution: If the initial evaluation fails to produce a valid combination or results in NONE algorithm (i.e., yields no result), the responder MAY apply the extended 
-        compatibility policies. for example, the responder can activate the compatibility mode and utilizes extend selection policy of Consideration 1 and Consideration 2 in order, or a combination of both for each proposed ADDKE field.</t></li>    
+        <li><t>Strict Evaluation: The responder evaluates the algorithms carried in each proposed key exchange field and attempts to select exactly one algorithm per field without
+        duplicated algorithms, in strict compliance with RFC 9370. If this strict evaluation produces a valid result, the responder uses that result and does not invoke the extended policies.</t></li>
+        <li><t>Compatibility Strategy Execution: If strict evaluation fails to produce a valid result, the responder MAY enter an explicitly configured compatibility mode. In that mode, the responder applies a deterministic extended selection order.
+        Consideration 1 is evaluated before Consideration 2 unless a future version of this document defines a different order. Consideration 2 is treated as a fallback only when duplicate selection does not satisfy the proposal.</t></li>
+        <li><t>Policy Gate: Before accepting an extended-policy result, the responder checks whether the selected algorithms satisfy its local minimum-security policy. If the result falls below that policy, the responder rejects the proposal instead of sending a successful response.</t></li>
         <li><t>Response Transmission: Upon successfully concluding the selection using the extended policies, the responder sends the chosen algorithms back to the initiator 
         in the IKE_SA_INIT response message, which includes one or more of the key exchange fields, each carrying the selected algorithm. However, the responder should 
-        include the compatibility indication in the message or use an out-of-band method to indicate to the initiator that an extended compatibility consideration has been adopted.</t></li>       
+        include the compatibility indication in the message or use an out-of-band method to indicate to the initiator that an extended compatibility consideration has been adopted. Implementations should also make the selected path visible to diagnostics, for example as strict RFC 9370, extended duplicate selection, extended implicit NONE selection, or rejected by policy.</t></li>
         <li><t>Key Generation: The initiator receives the response, accepts the responder's selected algorithms (including duplicates or NONE, as permitted by the extended 
         policies by informed indication from responder), and utilizes the associated key materials to generate the SKEYSEED used for establishing the secure connection. The peers then 
         proceed other procedure such as the IKE_AUTH to complete the IPsec connection establishment. at least two algorithms/keys materials should be included if it is applicable for the PQC hybrid key exchange establishing the 
@@ -185,6 +198,8 @@
 <section anchor="annex_proposals" title="Annex: Multi-KEM ADDKE proposals and Boundary Conditions">
     <t>This annex provides profiles for resolving complex boundary conditions during multi-KEM negotiation. It serves as a deterministic reference for implementers 
     to ensure interoperability when applying the extended responder selection logic defined in Section 5.</t>
+
+    <t>Each interoperability profile should make the decision matrix explicit: the initiator proposal, responder capability, strict RFC 9370 outcome, extended-policy outcome, selected path, compatibility indication, and whether the responder's local security floor permits the result.</t>
 
     <section anchor="profile_1" title="Profile 1: Complete Overlap with Limited Responder Support">
       <t>Boundary Condition: The initiator proposes identical lists of algorithms across multiple ADDKE types, but the responder supports only a single algorithm from the proposed lists.</t>
